@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Sensitive configuration files
+src/main/resources/application.properties
+src/main/resources/application-*.properties

@@ -1,0 +1,62 @@
+
+/* Global reset */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* LOS color palette */
+:root {
+  --primary-green: #138b55;
+  --primary-green-dark: #0f7045;
+  --active-step: #e7f3ed;
+  --page-background: #f3f5f4;
+  --text-primary: #202b25;
+  --text-secondary: #6b7280;
+  --border-color: #e2e8e4;
+  --error-background: #fff0f0;
+    --error-border: #f4caca;
+    --error-text: #a12626;
+
+  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text-primary);
+  background: var(--page-background);
+
+  /* Prevent automatic dark-mode styling */
+  color-scheme: light;
+}
+
+/* Full browser screen */
+html,
+body {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--page-background);
+}
+
+body {
+  min-height: 100vh;
+}
+
+/* Remove Vite's default width and border restrictions */
+#root {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  text-align: left;
+}
+
+/* Consistent typography */
+button,
+input {
+  font-family: inherit;
+}
+
+button {
+  cursor: pointer;
+}

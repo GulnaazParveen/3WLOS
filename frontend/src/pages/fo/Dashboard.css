@@ -1,0 +1,119 @@
+.fo-dashboard {
+  width: 100%;
+}
+
+.dashboard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 30px;
+}
+
+.dashboard-heading h1 {
+  font-size: 25px;
+  color: var(--text-primary);
+}
+
+.dashboard-heading p {
+  margin-top: 7px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.create-application-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 19px;
+  border-radius: 7px;
+  background: var(--primary-green);
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.create-application-button:hover {
+  background: var(--primary-green-dark);
+}
+
+.applications-section {
+  padding: 23px;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+
+.applications-section h2 {
+  margin-bottom: 20px;
+  color: var(--text-primary);
+  font-size: 17px;
+}
+
+.applications-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.applications-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.applications-table th {
+  padding: 14px 12px;
+  background: #f5f7f6;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.applications-table td {
+  padding: 18px 12px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.empty-table-message {
+  height: 150px;
+  text-align: center;
+  color: var(--text-secondary) !important;
+  line-height: 1.8;
+}
+
+.empty-table-message p {
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.continue-button {
+  display: inline-block;
+  padding: 8px 16px;
+  background-color: var(--primary-green);
+  color: white;
+  text-decoration: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+}
+
+.continue-button:hover {
+  background-color: var(--primary-green-dark);
+}
+
+@media (max-width: 600px) {
+  .applications-section {
+    padding: 15px;
+  }
+
+  .dashboard-heading h1 {
+    font-size: 21px;
+  }
+}

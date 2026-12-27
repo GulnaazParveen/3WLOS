@@ -1,0 +1,358 @@
+.bank-details-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px;
+  color: var(--text-primary);
+}
+
+.bank-details-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.bank-details-heading h1 {
+  margin: 0 0 8px;
+  font-size: 25px;
+}
+
+.bank-details-heading p,
+.bank-card-title p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.application-reference {
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.bank-details-card {
+  margin-bottom: 22px;
+  padding: 24px;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.bank-card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.bank-step-label {
+  display: inline-block;
+  margin-bottom: 9px;
+  color: var(--primary-green-dark);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+}
+
+.bank-card-title h2 {
+  margin: 0 0 7px;
+  font-size: 19px;
+}
+
+.step-status {
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #fff7e6;
+  color: #946200;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.step-status.done {
+  background: #e7f6ed;
+  color: #187443;
+}
+
+.step-status.locked {
+  background: #f1f2f4;
+  color: #626b75;
+}
+
+.bank-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.bank-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 17px;
+}
+
+.bank-field label,
+.mandate-link-area label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bank-field input,
+.mandate-link-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: white;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+
+.bank-field input:focus,
+.mandate-link-row input:focus {
+  border-color: var(--primary-green);
+}
+
+.bank-field input:disabled {
+  background: var(--page-background);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.bank-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 5px;
+}
+
+.bank-primary-button,
+.bank-secondary-button {
+  min-height: 42px;
+  padding: 10px 18px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bank-primary-button {
+  border: 1px solid var(--primary-green);
+  background: var(--primary-green);
+  color: white;
+}
+
+.bank-primary-button:hover:not(:disabled) {
+  background: var(--primary-green-dark);
+}
+
+.bank-secondary-button {
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+  background: white;
+  color: var(--text-primary);
+}
+
+.bank-primary-button:disabled,
+.bank-secondary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.locked-card {
+  background: #fafafa;
+}
+
+.bank-lock-message {
+  margin: 0;
+  padding: 13px;
+  border-radius: 7px;
+  background: var(--page-background);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.bank-message {
+  margin-bottom: 16px;
+  padding: 12px 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.bank-error {
+  border-color: var(--error-border);
+  background: var(--error-background);
+  color: var(--error-text);
+}
+
+.bank-success,
+.bank-inline-success {
+  color: #187443;
+}
+
+.bank-inline-success {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #b8e2c7;
+  border-radius: 8px;
+  background: #eaf7ef;
+  font-size: 13px;
+}
+
+.mandate-details {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.mandate-reference {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 12px;
+  padding: 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--page-background);
+  font-size: 13px;
+}
+
+.mandate-reference span {
+  color: var(--text-secondary);
+}
+
+.mandate-reference strong {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.mandate-link-area {
+  margin-top: 20px;
+}
+
+.mandate-link-area label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.mandate-link-row {
+  display: flex;
+  gap: 10px;
+}
+
+.mandate-link-area small,
+.demo-otp-card small {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.otp-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.otp-section h3 {
+  margin: 0 0 7px;
+  font-size: 16px;
+}
+
+.otp-section > p {
+  margin: 0 0 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.otp-section form {
+  max-width: 430px;
+  margin-top: 20px;
+}
+
+.otp-help {
+  margin: 0 0 14px !important;
+  font-size: 12px !important;
+}
+
+.demo-otp-card {
+  display: inline-block;
+  min-width: 190px;
+  margin-top: 18px;
+  padding: 14px 18px;
+  border: 1px dashed var(--primary-green);
+  border-radius: 8px;
+  background: var(--page-background);
+}
+
+.demo-otp-card span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.demo-otp-card strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 23px;
+  letter-spacing: 4px;
+}
+
+.bank-error-text {
+  margin-top: 18px;
+  color: var(--error-text);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .bank-details-page {
+    padding: 16px;
+  }
+
+  .bank-details-heading {
+    flex-direction: column;
+  }
+
+  .bank-details-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .bank-details-card {
+    padding: 18px;
+  }
+
+  .bank-card-title {
+    flex-direction: column;
+  }
+
+  .mandate-link-row {
+    flex-direction: column;
+  }
+
+  .mandate-link-row button {
+    width: 100%;
+  }
+
+  .mandate-reference {
+    flex-direction: column;
+  }
+
+  .mandate-reference strong {
+    text-align: left;
+  }
+}

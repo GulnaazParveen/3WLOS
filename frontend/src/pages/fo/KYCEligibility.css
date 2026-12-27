@@ -1,0 +1,375 @@
+
+.kyc-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+  color: var(--text-primary);
+}
+
+.kyc-page-heading,
+.kyc-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.kyc-page-heading {
+  margin-bottom: 24px;
+}
+
+.kyc-page-heading h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+}
+
+.kyc-page-heading p,
+.kyc-section-heading p {
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+}
+
+.application-reference {
+  padding: 10px 14px;
+  background: var(--active-step);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.kyc-card {
+  padding: 24px;
+  margin-bottom: 22px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.kyc-section-heading {
+  margin-bottom: 24px;
+}
+
+.kyc-section-heading h2 {
+  margin: 8px 0 0;
+  font-size: 20px;
+}
+
+.kyc-step {
+  color: var(--primary-green);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+}
+
+.kyc-upload-form {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr auto;
+  align-items: end;
+  gap: 18px;
+}
+
+.kyc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.kyc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kyc-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kyc-field input,
+.kyc-field select {
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.kyc-field input:focus,
+.kyc-field select:focus {
+  outline: 2px solid var(--active-step);
+  border-color: var(--primary-green);
+}
+
+.kyc-primary-button {
+  min-height: 43px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 7px;
+  background: var(--primary-green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.kyc-primary-button:hover:not(:disabled) {
+  background: var(--primary-green-dark);
+}
+
+.kyc-primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.kyc-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.uploaded-documents {
+  margin-top: 24px;
+}
+
+.uploaded-documents h3,
+.eligibility-checks h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.uploaded-document {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.uploaded-document div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.uploaded-document div span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.kyc-status-success,
+.kyc-status-failed {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kyc-status-success {
+  background: var(--active-step);
+  color: var(--primary-green-dark);
+}
+
+.kyc-status-failed {
+  background: var(--error-background);
+  color: var(--error-text);
+}
+
+.kyc-alert {
+  padding: 13px 15px;
+  margin: 16px 0;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.kyc-alert p {
+  margin: 7px 0 0;
+}
+
+.kyc-alert-error {
+  background: var(--error-background);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+}
+
+.kyc-alert-success {
+  background: var(--active-step);
+  border: 1px solid var(--border-color);
+  color: var(--primary-green-dark);
+}
+
+.kyc-inline-error {
+  margin: 12px 0 0;
+  color: var(--error-text);
+  font-size: 13px;
+}
+
+.eligibility-result {
+  margin-top: 24px;
+}
+
+.eligibility-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.eligibility-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 17px;
+  background: var(--page-background);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.eligibility-summary span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.eligibility-summary strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.eligibility-checks {
+  margin-top: 20px;
+}
+
+.eligibility-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-top: 1px solid var(--border-color);
+  font-size: 14px;
+}
+
+.check-passed {
+  color: var(--primary-green-dark);
+}
+
+.check-failed {
+  color: var(--error-text);
+}
+
+/* Eligibility success/failure banner */
+
+.eligibility-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 24px;
+  border-radius: 10px;
+}
+
+.eligibility-banner-success {
+  background: var(--active-step);
+  border: 1px solid var(--border-color);
+  color: var(--primary-green-dark);
+}
+
+.eligibility-banner-failed {
+  background: var(--error-background);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+}
+
+.eligibility-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.eligibility-banner h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+
+.eligibility-banner p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.eligibility-details-heading {
+  margin: 0 0 16px;
+  font-size: 17px;
+}
+
+.eligibility-banner-success .eligibility-icon {
+  color: var(--primary-green);
+}
+
+.eligibility-banner-failed .eligibility-icon {
+  color: var(--error-text);
+}
+
+/* Continue button */
+
+.continue-button {
+  display: inline-block;
+  padding: 8px 16px;
+  background: var(--primary-green);
+  color: #fff;
+  text-decoration: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.continue-button:hover {
+  background: var(--primary-green-dark);
+}
+
+/* Responsive layout */
+
+@media (max-width: 800px) {
+  .kyc-upload-form {
+    grid-template-columns: 1fr;
+  }
+
+  .eligibility-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .kyc-page {
+    padding: 14px;
+  }
+
+  .kyc-page-heading,
+  .kyc-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .kyc-form-grid,
+  .eligibility-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .kyc-card {
+    padding: 17px;
+  }
+}

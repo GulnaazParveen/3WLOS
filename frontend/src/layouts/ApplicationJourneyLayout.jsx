@@ -17,6 +17,8 @@ function ApplicationJourneyLayout() {
     location.pathname.endsWith(`/${step.path}`)
   ) + 1;
 
+   const isCorrection = location.state?.isCorrection === true;
+
   return (
     <div className="journey-layout">
       <aside className="journey-sidebar">
@@ -24,7 +26,9 @@ function ApplicationJourneyLayout() {
 
         <div className="journey-step-list">
           {journeySteps.map((step) => {
-            const isCompleted = currentStep > step.number;
+             const isCompleted =
+              currentStep > step.number ||
+              (isCorrection && step.number === 1);
             const isActive = currentStep === step.number;
 
             return (

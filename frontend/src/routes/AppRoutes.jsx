@@ -14,6 +14,11 @@ import KYCEligibility from "../pages/fo/KYCEligibility";
 import BankDetails from "../pages/fo/BankDetails";
 import Documents from "../pages/fo/Documents";
 import FinalReview from "../pages/fo/FinalReview";
+
+// ops pages
+
+import ApplicationReview from "../pages/ops/ApplicationReview";
+
 function AppRoutes() {
   return (
     <BrowserRouter>
@@ -30,6 +35,11 @@ function AppRoutes() {
               <Route element={<ApplicationJourneyLayout />}>
                 <Route
                   path="/fo/applications/new"
+                  element={<NewApplication />}
+                />
+
+                <Route
+                  path="/fo/applications/:applicationId/edit"
                   element={<NewApplication />}
                 />
 
@@ -59,6 +69,11 @@ function AppRoutes() {
           <Route element={<RoleBasedRoute allowedRole="OPS" />}>
             <Route element={<AppLayout />}>
               <Route path="/ops/dashboard" element={<OPSDashboard />} />
+
+              <Route
+                path="/ops/applications/:applicationId"
+                element={<ApplicationReview />}
+              />
             </Route>
           </Route>
         </Route>

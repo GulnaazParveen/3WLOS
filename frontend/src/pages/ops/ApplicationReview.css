@@ -1,0 +1,167 @@
+
+.ops-review-page {
+  padding: 24px;
+  background: var(--page-background);
+  color: var(--text-primary);
+  min-height: 100%;
+}
+
+.ops-review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.ops-review-header h1 {
+  margin: 14px 0 5px;
+}
+
+.ops-review-header p {
+  color: var(--text-secondary);
+}
+
+.ops-back-button,
+.ops-cancel-button {
+  padding: 9px 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: white;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ops-review-card {
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.ops-review-card h2 {
+  font-size: 18px;
+  margin: 0 0 18px;
+}
+
+.ops-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ops-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.ops-detail-item span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.ops-detail-item strong {
+  font-size: 14px;
+}
+
+.ops-review-note {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: 16px;
+}
+
+.ops-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ops-approve-button,
+.ops-sendback-button {
+  padding: 11px 17px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ops-approve-button {
+  background: var(--primary-green);
+  color: white;
+}
+
+.ops-approve-button:hover {
+  background: var(--primary-green-dark);
+}
+
+.ops-sendback-button {
+  background: #a95535;
+  color: white;
+}
+
+.ops-sendback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+  max-width: 600px;
+}
+
+.ops-sendback-form label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ops-sendback-form select,
+.ops-sendback-form textarea {
+  padding: 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font: inherit;
+  background: white;
+  color: var(--text-primary);
+}
+
+.ops-sendback-form textarea {
+  resize: vertical;
+}
+
+.ops-cancel-button {
+  align-self: flex-start;
+}
+
+.ops-success {
+  background: #e5f4e9;
+  color: #246b3c;
+  border: 1px solid #b8dec3;
+  padding: 12px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+.ops-error {
+  background: var(--error-background);
+  color: var(--error-text);
+  border: 1px solid var(--error-border);
+  padding: 12px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+@media (max-width: 700px) {
+  .ops-review-page {
+    padding: 14px;
+  }
+
+  .ops-review-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ops-detail-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

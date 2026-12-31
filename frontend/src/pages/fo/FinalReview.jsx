@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import api from "../../services/api";
 import "./FinalReview.css";
 
@@ -15,6 +15,9 @@ function getStatusMessage(status) {
   switch (status) {
     case "SUBMITTED":
       return "Your application has been submitted successfully and is waiting for Operations review.";
+
+    case "SENT_BACK":
+      return "Operations has requested corrections. Please review the remarks and update your application.";
 
     case "APPROVED":
       return "Your loan application has been approved. Disbursement is being processed.";
@@ -37,6 +40,11 @@ function FinalReview() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  // NEW: Used to navigate to the correction stage.
+  const navigate = useNavigate();
+
+  // NEW: Tracks resubmission API progress.
+  const [resubmitting, setResubmitting] = useState(false);
 
   const fetchApplicationStatus = useCallback(async () => {
     try {
@@ -82,6 +90,53 @@ function FinalReview() {
     fetchApplicationStatus();
   };
 
+  // NEW: Navigate the FO to the stage selected by OPS.
+  const handleCorrectApplication = () => {
+    const stageRoutes = {
+      CUSTOMER_AND_LOAN_DETAILS:
+        `/fo/applications/${applicationId}/edit`,
+
+      KYC_AND_ELIGIBILITY:
+        `/fo/applications/${applicationId}/kyc`,
+
+      REVIEW_AND_CONSENT:
+        `/fo/applications/${applicationId}/bank-details`,
+    };
+
+    const targetRoute = stageRoutes[application.returnedStage];
+
+    if (!targetRoute) {
+      setError("Invalid correction stage received from Operations.");
+      return;
+    }
+
+    navigate(targetRoute);
+  };
+
+  // NEW: Resubmit the same application after FO completes corrections.
+  const handleResubmit = async () => {
+    try {
+      setError("");
+      setResubmitting(true);
+
+      // Call the backend resubmission endpoint.
+      await api.post(
+        `/api/v1/applications/${applicationId}/resubmit`
+      );
+
+      // Refresh application status after successful resubmission.
+      await fetchApplicationStatus();
+
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Unable to resubmit application. Please try again."
+      );
+    } finally {
+      setResubmitting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="final-review-page">
@@ -111,7 +166,7 @@ function FinalReview() {
 
   const status = application.status || "UNKNOWN";
 
-  const statusClass = ["SUBMITTED", "APPROVED", "REJECTED", "DISBURSED"]
+  const statusClass = ["SUBMITTED", "SENT_BACK", "APPROVED", "REJECTED", "DISBURSED"]
     .includes(status)
     ? status.toLowerCase()
     : "pending";
@@ -150,17 +205,59 @@ function FinalReview() {
           <h3>
             {status === "SUBMITTED"
               ? "Application submitted successfully"
-              : status === "APPROVED"
-                ? "Application approved"
-                : status === "REJECTED"
-                  ? "Application rejected"
-                  : status === "DISBURSED"
-                    ? "Loan disbursed successfully"
-                    : "Application processing"}
+              : status === "SENT_BACK"
+                ? "Correction required"
+                : status === "APPROVED"
+                  ? "Application approved"
+                  : status === "REJECTED"
+                    ? "Application rejected"
+                    : status === "DISBURSED"
+                      ? "Loan disbursed successfully"
+                      : "Application processing"}
           </h3>
 
           <p>{getStatusMessage(status)}</p>
         </div>
+
+        {/* NEW: Show correction remarks only when OPS sends the application back */}
+        {status === "SENT_BACK" && (
+          <div className="final-review-correction">
+            <h3>Correction Remarks from Operations</h3>
+
+            <p>
+              {application.opsRemarks ||
+                "Please contact Operations for correction details."}
+            </p>
+          </div>
+        )}
+
+        {/* NEW: Allow FO to navigate to the stage returned by OPS. */}
+        {status === "SENT_BACK" && (
+          <div className="final-review-footer">
+            <button
+              type="button"
+              className="final-refresh-button"
+              onClick={handleCorrectApplication}
+            >
+              Correct Application
+            </button>
+          </div>
+        )}
+
+        {/* NEW: Allow FO to resubmit after completing all correction stages. */}
+        {status === "SENT_BACK" &&
+          application.currentStage === "KFS_AND_AGREEMENT" && (
+            <div className="final-review-footer">
+              <button
+                type="button"
+                className="final-refresh-button"
+                onClick={handleResubmit}
+                disabled={resubmitting}
+              >
+                {resubmitting ? "Resubmitting..." : "Resubmit Application"}
+              </button>
+            </div>
+          )}
 
         <div className="final-review-details">
 

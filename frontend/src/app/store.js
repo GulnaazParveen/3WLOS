@@ -8,12 +8,14 @@ import { configureApi } from "../services/api";
 
 import applicationsReducer from "../features/applications/applicationsSlice";
 import kycReducer from "../features/kyc/kycSlice";
+import opsApplicationsReducer from "../features/ops/opsApplicationsSlice";
 
 export const store = configureStore({
   reducer: {
     auth: authReducer,
     applications: applicationsReducer,
     kyc: kycReducer,
+    opsApplications: opsApplicationsReducer,
   },
 });
 

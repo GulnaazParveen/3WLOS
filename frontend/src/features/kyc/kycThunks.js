@@ -53,3 +53,39 @@ export const checkEligibility = createAsyncThunk(
     }
   }
 );
+
+export const fetchKycDocuments = createAsyncThunk(
+  "kyc/fetchDocuments",
+  async (applicationId, { rejectWithValue }) => {
+    try {
+      const response = await api.get(
+        `/api/v1/applications/${applicationId}/documents`
+      );
+
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || "Unable to fetch KYC documents"
+      );
+    }
+  }
+);
+
+// Fetch previously saved Driving Licence details.
+export const fetchDrivingLicenseDetails = createAsyncThunk(
+  "kyc/fetchDrivingLicenseDetails",
+  async (applicationId, { rejectWithValue }) => {
+    try {
+      const response = await api.get(
+        `/api/v1/applications/${applicationId}/kyc/license-details`
+      );
+
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          "Unable to fetch Driving Licence details"
+      );
+    }
+  }
+);

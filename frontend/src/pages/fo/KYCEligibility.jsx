@@ -1,11 +1,14 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams, useNavigate } from "react-router-dom";
 
+import api from "../../services/api";
 import {
   uploadKycDocument,
   checkEligibility,
+  fetchKycDocuments,
+  fetchDrivingLicenseDetails,
 } from "../../features/kyc/kycThunks";
 
 import { clearEligibilityResult } from "../../features/kyc/kycSlice";
@@ -30,6 +33,12 @@ function KYCEligibility() {
   const navigate = useNavigate();
   const { applicationId } = useParams();
 
+  // NEW: Stores the current application's OPS correction information.
+  const [applicationInfo, setApplicationInfo] = useState(null);
+
+  // NEW: Tracks the correction submission request.
+  const [isSubmittingCorrection, setIsSubmittingCorrection] = useState(false);
+
   // Read Module 2 data from Redux.
   const {
     kycDocuments,
@@ -38,6 +47,8 @@ function KYCEligibility() {
     eligibilityResult,
     eligibilityStatus,
     eligibilityError,
+    licenseDetails: savedLicenseDetails,
+    licenseFetchStatus,
   } = useSelector((state) => state.kyc);
 
   const [documentType, setDocumentType] = useState("PAN");
@@ -55,12 +66,65 @@ function KYCEligibility() {
   const isUploading = uploadStatus === "loading";
   const isChecking = eligibilityStatus === "loading";
 
-  const hasUploadedDocument = kycDocuments.length > 0;
+  const hasUploadedDocument = kycDocuments.some(
+    (document) =>
+      document.documentType === "PAN" ||
+      document.documentType === "AADHAAR" ||
+      document.documentType === "AADHAR"
+  );
 
   // Continue is enabled only when the backend confirms eligibility.
   const isEligible =
     eligibilityStatus === "succeeded" &&
     eligibilityResult?.overallStatus === "ELIGIBLE";
+
+
+  // Load previously saved KYC data when the page opens.
+  useEffect(() => {
+    if (!applicationId) return;
+
+    dispatch(fetchKycDocuments(applicationId));
+    dispatch(fetchDrivingLicenseDetails(applicationId));
+  }, [dispatch, applicationId]);
+
+
+  // NEW: Identify whether OPS sent this application back for KYC correction.
+  useEffect(() => {
+    const fetchApplicationInfo = async () => {
+      try {
+        const response = await api.get("/api/v1/applications/my-applications");
+
+        const application = response.data.find(
+          (item) => String(item.applicationId) === String(applicationId)
+        );
+
+        setApplicationInfo(application || null);
+      } catch (error) {
+        setFormError(getErrorMessage(error));
+      }
+    };
+
+    if (applicationId) {
+      fetchApplicationInfo();
+    }
+  }, [applicationId]);
+
+  // NEW: Detect KYC correction using the backend's returned stage.
+  const isKycCorrection =
+    applicationInfo?.status === "SENT_BACK" &&
+    applicationInfo?.returnedStage === "KYC_AND_ELIGIBILITY";
+
+  // Populate the form with saved Driving Licence details.
+  useEffect(() => {
+    if (savedLicenseDetails) {
+      setLicenseDetails({
+        licenseNumber: savedLicenseDetails.licenseNumber || "",
+        issueDate: savedLicenseDetails.issueDate || "",
+        expiryDate: savedLicenseDetails.expiryDate || "",
+        dateOfBirth: savedLicenseDetails.dateOfBirth || "",
+      });
+    }
+  }, [savedLicenseDetails]);
 
   // Select PAN or Aadhaar file.
   const handleFileChange = (event) => {
@@ -87,6 +151,8 @@ function KYCEligibility() {
       ).unwrap();
 
       setSelectedFile(null);
+
+      dispatch(clearEligibilityResult());
 
       // Clear file input after successful upload.
       const fileInput = document.getElementById("kyc-document-file");
@@ -148,10 +214,35 @@ function KYCEligibility() {
 
   // Continue to the next application stage.
   const handleContinue = () => {
-  if (!isEligible) return;
+    if (!isEligible) return;
 
-  navigate(`/fo/applications/${applicationId}/bank-details`);
-};
+    navigate(`/fo/applications/${applicationId}/bank-details`);
+  };
+
+  // NEW: Submit the corrected KYC application after documents and eligibility succeed.
+  const handleSubmitCorrection = async () => {
+    if (!isKycCorrection || !isEligible) {
+      setFormError("Please complete the KYC correction and eligibility check first.");
+      return;
+    }
+
+    setFormError("");
+    setIsSubmittingCorrection(true);
+
+    try {
+      // Call the existing backend resubmit API.
+      await api.post(
+        `/api/v1/applications/${applicationId}/resubmit`
+      );
+
+      // Return to the FO application status page after successful resubmission.
+      navigate("/fo/applications");
+    } catch (error) {
+      setFormError(getErrorMessage(error));
+    } finally {
+      setIsSubmittingCorrection(false);
+    }
+  };
 
   return (
     <div className="kyc-page">
@@ -234,27 +325,37 @@ function KYCEligibility() {
           </p>
         )}
 
-        {kycDocuments.length > 0 && (
-          <div className="uploaded-documents">
-            <h3>Uploaded Documents</h3>
+        {kycDocuments.filter(
+          (document) =>
+            document.documentType === "PAN" ||
+            document.documentType === "AADHAAR"
+        ).length > 0 && (
+            <div className="uploaded-documents">
+              <h3>Uploaded Documents</h3>
 
-            {kycDocuments.map((document) => (
-              <div
-                className="uploaded-document"
-                key={document.documentType}
-              >
-                <div>
-                  <strong>{document.documentType}</strong>
-                  <span>{document.fileName}</span>
-                </div>
+              {kycDocuments
+                .filter(
+                  (document) =>
+                    document.documentType === "PAN" ||
+                    document.documentType === "AADHAAR"
+                )
+                .map((document) => (
+                  <div
+                    className="uploaded-document"
+                    key={document.documentId}
+                  >
+                    <div>
+                      <strong>{document.documentType}</strong>
+                      <span>{document.fileName}</span>
+                    </div>
 
-                <span className="kyc-status-success">
-                  ✓ Uploaded
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+                    <span className="kyc-status-success">
+                      ✓ Uploaded
+                    </span>
+                  </div>
+                ))}
+            </div>
+          )}
       </section>
 
       {/* STEP 2: Driving licence details */}
@@ -351,9 +452,8 @@ function KYCEligibility() {
 
           {/* One clear success/failure message */}
           <div
-            className={`eligibility-banner ${
-              isEligible ? "eligibility-banner-success" : "eligibility-banner-failed"
-            }`}
+            className={`eligibility-banner ${isEligible ? "eligibility-banner-success" : "eligibility-banner-failed"
+              }`}
             role="status"
           >
             <div className="eligibility-icon">
@@ -428,15 +528,30 @@ function KYCEligibility() {
           </div>
 
           {/* Continue button */}
+          {/* UPDATED: Show one Submit Correction button for OPS KYC send-back.
+    Normal applications retain the existing Continue button. */}
           <div className="kyc-form-actions">
-            <button
-              type="button"
-              className="kyc-primary-button"
-              onClick={handleContinue}
-              disabled={!isEligible}
-            >
-              Continue →
-            </button>
+
+            {isKycCorrection ? (
+              <button
+                type="button"
+                className="kyc-primary-button"
+                onClick={handleSubmitCorrection}
+                disabled={!isEligible || isSubmittingCorrection}
+              >
+                {isSubmittingCorrection ? "Submitting..." : "Submit Correction"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="kyc-primary-button"
+                onClick={handleContinue}
+                disabled={!isEligible}
+              >
+                Continue →
+              </button>
+            )}
+
           </div>
 
         </section>

@@ -11,7 +11,7 @@ import "./Dashboard.css";
 const stageLabels = {
   CUSTOMER_AND_LOAN_DETAILS: "Customer & Loan Details",
   KYC_AND_ELIGIBILITY: "KYC & Eligibility",
-  BANK_DETAILS_AND_MANDATE: "Bank Details & Mandate",
+  REVIEW_AND_CONSENT: "Bank Details & Mandate",
   KFS_AND_AGREEMENT: "KFS & Agreement",
   FINAL_REVIEW_AND_DISBURSEMENT: "Final Review & Disbursement",
 };
@@ -27,9 +27,8 @@ function getContinuePath(application) {
     case "KYC_AND_ELIGIBILITY":
       return `/fo/applications/${id}/kyc`;
 
-    case "BANK_DETAILS_AND_MANDATE":
     case "REVIEW_AND_CONSENT":
-    return `/fo/applications/${id}/bank-details`;
+      return `/fo/applications/${id}/bank-details`;
 
     case "KFS_AND_AGREEMENT":
       return `/fo/applications/${id}/documents`;

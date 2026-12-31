@@ -1,13 +1,14 @@
 
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 
 import {
   createApplication,
   submitApplication,
 } from "../../features/applications/applicationsSlice";
 
+import api from "../../services/api";
 import "./NewApplication.css";
 
 const initialForm = {
@@ -31,8 +32,10 @@ const initialForm = {
 function NewApplication() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { applicationId } = useParams();
 
-  // Read application data and API statuses from Redux.
+  const isEditMode = Boolean(applicationId);
+
   const {
     currentApplication,
     createStatus,
@@ -41,14 +44,64 @@ function NewApplication() {
     submitError,
   } = useSelector((state) => state.applications);
 
-  // Store the values entered by the FO in the form.
   const [formData, setFormData] = useState(initialForm);
+  const [loadingExisting, setLoadingExisting] = useState(false);
+  const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
 
-  // Disable the Continue button while either API is running.
   const isLoading =
-    createStatus === "loading" || submitStatus === "loading";
+    createStatus === "loading" ||
+    submitStatus === "loading" ||
+    correctionSubmitting;
 
-  // Update the relevant field without changing other form values.
+  // Load existing application data when opened in edit mode.
+  useEffect(() => {
+    if (!isEditMode) return;
+
+    const fetchExistingApplication = async () => {
+      try {
+        setLoadingExisting(true);
+        setFormError("");
+
+        const response = await api.get(
+          `/api/v1/applications/${applicationId}`
+        );
+
+        const application = response.data;
+
+        setFormData({
+          customer: {
+            name: application.customer?.name ?? "",
+            age: application.customer?.age ?? "",
+            mobile: application.customer?.mobile ?? "",
+            pan: application.customer?.pan ?? "",
+            address: application.customer?.address ?? "",
+          },
+          vehicle: {
+            vehicleType:
+              application.vehicle?.vehicleType ?? "THREE_WHEELER",
+            vehiclePrice: application.vehicle?.vehiclePrice ?? "",
+          },
+          loan: {
+            loanAmount: application.loan?.loanAmount ?? "",
+            tenureMonths: application.loan?.tenureMonths ?? "",
+          },
+        });
+      } catch (error) {
+        console.error("Unable to load application:", error);
+
+        setFormError(
+          error.response?.data?.message ||
+          "Unable to load existing application details."
+        );
+      } finally {
+        setLoadingExisting(false);
+      }
+    };
+
+    fetchExistingApplication();
+  }, [applicationId, isEditMode]);
+
   const handleChange = (section, field, value) => {
     setFormData((previous) => ({
       ...previous,
@@ -59,87 +112,135 @@ function NewApplication() {
     }));
   };
 
-  // STEP 1: Create the application and STEP 2: Submit it to KYC.
-  // Both API calls happen when the FO clicks the Continue button.
+  const buildPayload = () => ({
+    customer: {
+      ...formData.customer,
+      age: Number(formData.customer.age),
+    },
+    vehicle: {
+      ...formData.vehicle,
+      vehiclePrice: Number(formData.vehicle.vehiclePrice),
+    },
+    loan: {
+      ...formData.loan,
+      loanAmount: Number(formData.loan.loanAmount),
+      tenureMonths: Number(formData.loan.tenureMonths),
+    },
+  });
+
+  // Stage 1 correction: update existing records, then resubmit.
+  const handleCorrectionSubmit = async (event) => {
+    event.preventDefault();
+
+    try {
+      setFormError("");
+      setCorrectionSubmitting(true);
+
+      const payload = buildPayload();
+
+      // Update existing Customer, Vehicle and Loan.
+      await api.post(
+        `/api/v1/applications/${applicationId}/correct-customer-loan`,
+        payload
+      );
+
+      // Resubmit the same application after successful correction.
+      await api.post(
+        `/api/v1/applications/${applicationId}/resubmit`
+      );
+
+      navigate("/fo/applications");
+    } catch (error) {
+      console.error("Unable to submit correction:", error);
+
+      setFormError(
+        error.response?.data?.message ||
+        error.message ||
+        "Unable to update and resubmit application."
+      );
+    } finally {
+      setCorrectionSubmitting(false);
+    }
+  };
+
+  // Normal new application flow remains unchanged.
   const handleCreateApplication = async (event) => {
     event.preventDefault();
 
-    // Convert numeric input values from strings to numbers.
-    // HTML input fields normally provide their values as strings.
-    const payload = {
-      customer: {
-        ...formData.customer,
-        age: Number(formData.customer.age),
-      },
-      vehicle: {
-        ...formData.vehicle,
-        vehiclePrice: Number(formData.vehicle.vehiclePrice),
-      },
-      loan: {
-        ...formData.loan,
-        loanAmount: Number(formData.loan.loanAmount),
-        tenureMonths: Number(formData.loan.tenureMonths),
-      },
-    };
-
     try {
-      let applicationId = currentApplication?.applicationId;
+      setFormError("");
 
-      // STEP 1: Create the application only if it has not already
-      // been created. This prevents duplicate applications if the
-      // creation succeeds but the submit API fails.
-      if (!applicationId) {
+      const payload = buildPayload();
+
+      let id = currentApplication?.applicationId;
+
+      if (!id) {
         const createdApplication = await dispatch(
           createApplication(payload)
         ).unwrap();
 
-        // The backend returns the newly generated application ID.
-        applicationId = createdApplication.applicationId;
+        id = createdApplication.applicationId;
       }
 
-      // Stop here if the backend did not return an application ID.
-      if (!applicationId) {
+      if (!id) {
         throw new Error("Application ID was not returned by the server.");
       }
 
-      // STEP 2: Submit the application to advance it to the KYC stage.
-      await dispatch(submitApplication(applicationId)).unwrap();
+      await dispatch(submitApplication(id)).unwrap();
 
-      // STEP 3: Navigate to KYC only after both API calls succeed.
-      navigate(`/fo/applications/${applicationId}/kyc`);
+      navigate(`/fo/applications/${id}/kyc`);
     } catch (error) {
-      // The rejected Redux thunks store their respective errors in Redux.
-      // The error messages are displayed below the form.
       console.error("Unable to create or submit application:", error);
+
+      setFormError(
+        typeof error === "string"
+          ? error
+          : error?.message || "Unable to create application. Please try again."
+      );
     }
   };
 
-  // Convert the Redux creation error into readable text for the UI.
-  const errorMessage =
-    typeof createError === "string"
-      ? createError
-      : createError?.message || "Unable to create application. Please try again.";
+  const handleFormSubmit = isEditMode
+    ? handleCorrectionSubmit
+    : handleCreateApplication;
 
-  // Convert the Redux submission error into readable text for the UI.
-  const submitErrorMessage =
-    typeof submitError === "string"
+  const errorMessage =
+    formError ||
+    (typeof createError === "string"
+      ? createError
+      : createError?.message) ||
+    (typeof submitError === "string"
       ? submitError
-      : submitError?.message || "Unable to submit application. Please try again.";
+      : submitError?.message);
+
+  if (loadingExisting) {
+    return (
+      <div className="new-application">
+        <p>Loading existing application details...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="new-application">
       <div className="module-heading">
         <div>
           <h1>Customer & Loan Details</h1>
-          <p>Enter the customer, vehicle and loan information.</p>
+          <p>
+            {isEditMode
+              ? `Correct the details for Application #${applicationId}.`
+              : "Enter the customer, vehicle and loan information."}
+          </p>
         </div>
       </div>
 
-      {/* 
-        There is no intermediate success screen.
-        The form stays visible until both API calls succeed.
-      */}
-      <form onSubmit={handleCreateApplication}>
+      {errorMessage && (
+        <p className="form-error" role="alert">
+          {errorMessage}
+        </p>
+      )}
+
+      <form onSubmit={handleFormSubmit}>
         {/* CUSTOMER INFORMATION */}
         <section className="form-section">
           <h2>Customer Information</h2>
@@ -292,26 +393,13 @@ function NewApplication() {
           </div>
         </section>
 
-        {/* DISPLAY APPLICATION CREATION ERRORS */}
-        {createError && (
-          <p className="form-error" role="alert">
-            {errorMessage}
-          </p>
-        )}
-
-        {/* DISPLAY APPLICATION SUBMISSION ERRORS */}
-        {submitError && (
-          <p className="form-error" role="alert">
-            {submitErrorMessage}
-          </p>
-        )}
-
-        {/* FORM ACTION BUTTONS */}
         <div className="form-actions">
           <button
             type="button"
             className="secondary-button"
-            onClick={() => navigate("/fo/dashboard")}
+            onClick={() =>
+              navigate(isEditMode ? "/fo/applications" : "/fo/dashboard")
+            }
             disabled={isLoading}
           >
             Cancel
@@ -322,11 +410,15 @@ function NewApplication() {
             className="primary-button"
             disabled={isLoading}
           >
-            {createStatus === "loading"
-              ? "Creating Application..."
-              : submitStatus === "loading"
-                ? "Moving to KYC..."
-                : "Continue"}
+            {isEditMode
+              ? correctionSubmitting
+                ? "Submitting Correction..."
+                : "Submit Correction"
+              : createStatus === "loading"
+                ? "Creating Application..."
+                : submitStatus === "loading"
+                  ? "Moving to KYC..."
+                  : "Continue"}
           </button>
         </div>
       </form>

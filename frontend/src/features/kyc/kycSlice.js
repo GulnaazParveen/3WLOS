@@ -4,6 +4,8 @@ import { createSlice } from "@reduxjs/toolkit";
 import {
   uploadKycDocument,
   checkEligibility,
+  fetchKycDocuments,
+  fetchDrivingLicenseDetails,
 } from "./kycThunks";
 
 const initialState = {
@@ -11,6 +13,10 @@ const initialState = {
   kycDocuments: [],
   uploadStatus: "idle",
   uploadError: null,
+  documentsFetchStatus: "idle",
+  documentsFetchError: null,
+  licenseDetails: null,
+  licenseFetchStatus: "idle",
 
   // Driving licence eligibility result.
   eligibilityResult: null,
@@ -27,6 +33,10 @@ const kycSlice = createSlice({
       state.kycDocuments = [];
       state.uploadStatus = "idle";
       state.uploadError = null;
+      state.documentsFetchStatus = "idle";
+      state.documentsFetchError = null;
+      state.licenseDetails = null;
+      state.licenseFetchStatus = "idle";
 
       state.eligibilityResult = null;
       state.eligibilityStatus = "idle";
@@ -85,7 +95,36 @@ const kycSlice = createSlice({
         state.eligibilityStatus = "failed";
         state.eligibilityError =
           action.payload ?? action.error.message ?? "Eligibility check failed.";
-      });
+      })
+      // Fetch previously uploaded documents.
+      .addCase(fetchKycDocuments.pending, (state) => {
+        state.documentsFetchStatus = "loading";
+        state.documentsFetchError = null;
+      })
+
+      .addCase(fetchKycDocuments.fulfilled, (state, action) => {
+        state.documentsFetchStatus = "succeeded";
+        state.kycDocuments = action.payload;
+      })
+
+      .addCase(fetchKycDocuments.rejected, (state, action) => {
+        state.documentsFetchStatus = "failed";
+        state.documentsFetchError =
+          action.payload ?? action.error.message ?? "Unable to fetch documents.";
+      })
+      // Fetch saved Driving Licence details.
+      .addCase(fetchDrivingLicenseDetails.pending, (state) => {
+        state.licenseFetchStatus = "loading";
+      })
+
+      .addCase(fetchDrivingLicenseDetails.fulfilled, (state, action) => {
+        state.licenseFetchStatus = "succeeded";
+        state.licenseDetails = action.payload;
+      })
+
+      .addCase(fetchDrivingLicenseDetails.rejected, (state) => {
+        state.licenseFetchStatus = "failed";
+      })
   },
 });
 

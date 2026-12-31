@@ -1,0 +1,251 @@
+
+.ops-dashboard {
+  padding: 24px;
+  background: var(--page-background);
+  min-height: 100%;
+  color: var(--text-primary);
+}
+
+.ops-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.ops-header h1 {
+  margin: 0 0 8px;
+}
+
+.ops-header p {
+  margin: 0 0 5px;
+  color: var(--text-secondary);
+}
+
+.ops-role {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.ops-header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ops-refresh-button,
+.ops-logout-button,
+.ops-view-button {
+  border: none;
+  border-radius: 6px;
+  padding: 10px 16px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ops-refresh-button,
+.ops-view-button {
+  background: var(--primary-green);
+  color: white;
+}
+
+.ops-refresh-button:hover,
+.ops-view-button:hover {
+  background: var(--primary-green-dark);
+}
+
+.ops-refresh-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ops-logout-button {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.ops-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(130px, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.ops-summary-card {
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ops-summary-card span {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.ops-summary-card strong {
+  font-size: 26px;
+}
+
+.ops-summary-card.pending {
+  border-left: 4px solid #d99a27;
+}
+
+.ops-summary-card.approved {
+  border-left: 4px solid var(--primary-green);
+}
+
+.ops-summary-card.disbursed {
+  border-left: 4px solid #3979b9;
+}
+
+.ops-summary-card.sent-back {
+  border-left: 4px solid #c36b48;
+}
+
+.ops-applications-section {
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.ops-section-heading h2 {
+  margin: 0 0 6px;
+}
+
+.ops-section-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.ops-toolbar {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.ops-toolbar input,
+.ops-toolbar select {
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 11px 12px;
+  color: var(--text-primary);
+  background: white;
+}
+
+.ops-toolbar input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.ops-toolbar select {
+  min-width: 180px;
+}
+
+.ops-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ops-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.ops-table th,
+.ops-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.ops-table th {
+  background: var(--page-background);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.ops-status {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-submitted {
+  background: #fff2d9;
+  color: #875b12;
+}
+
+.status-sent_back {
+  background: #fce9e2;
+  color: #9b4327;
+}
+
+.status-approved {
+  background: #e3f3e8;
+  color: #236b3b;
+}
+
+.status-disbursed {
+  background: #e5effb;
+  color: #245b91;
+}
+
+.ops-empty,
+.ops-info {
+  text-align: center;
+  padding: 24px;
+  color: var(--text-secondary);
+}
+
+.ops-error {
+  background: var(--error-background);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+  padding: 12px;
+  border-radius: 6px;
+  margin: 12px 0;
+}
+
+.ops-error button {
+  margin-left: 12px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .ops-summary-grid {
+    grid-template-columns: repeat(2, minmax(130px, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ops-dashboard {
+    padding: 14px;
+  }
+
+  .ops-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ops-toolbar {
+    flex-direction: column;
+  }
+
+  .ops-toolbar select {
+    width: 100%;
+  }
+
+  .ops-summary-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

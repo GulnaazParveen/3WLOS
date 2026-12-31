@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import "./BankDetails.css";
@@ -28,6 +28,9 @@ function BankDetails() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  const [isBankCorrection, setIsBankCorrection] = useState(false);
+  const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
+
   const status = mandate?.status || "";
   const mandateCompleted = status === "COMPLETED";
   const mandateActive = status === "INITIATED" || status === "OTP_PENDING";
@@ -44,6 +47,67 @@ function BankDetails() {
     }));
 
     setError("");
+  };
+
+  useEffect(() => {
+    const fetchApplicationStatus = async () => {
+      try {
+        const response = await api.get(
+          "/api/v1/applications/my-applications"
+        );
+
+        const applications = Array.isArray(response.data)
+          ? response.data
+          : response.data?.content || [];
+
+        const application = applications.find(
+          (item) => String(item.applicationId) === String(applicationId)
+        );
+
+        const isCorrection =
+          application?.status === "SENT_BACK" &&
+          application?.returnedStage === "REVIEW_AND_CONSENT";
+
+        setIsBankCorrection(isCorrection);
+      } catch (err) {
+        console.error("Unable to fetch application status:", err);
+        setError("Unable to verify application status. Please refresh.");
+      }
+    };
+
+    fetchApplicationStatus();
+  }, [applicationId]);
+
+  // Submit corrected bank details and fresh mandate to OPS.
+  const handleSubmitCorrection = async () => {
+    if (!mandateCompleted) {
+      setError("Please complete mandate verification first.");
+      return;
+    }
+
+    setCorrectionSubmitting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await api.post(
+        `/api/v1/applications/${applicationId}/resubmit`
+      );
+
+      setMessage("Bank Details correction submitted successfully.");
+
+      setTimeout(() => {
+        navigate("/fo/applications");
+      }, 1000);
+
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Unable to submit correction. Please try again."
+      );
+    } finally {
+      setCorrectionSubmitting(false);
+    }
   };
 
   // STEP 1: Save bank details.
@@ -65,9 +129,9 @@ function BankDetails() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          (typeof err.response?.data === "string"
-            ? err.response.data
-            : "Unable to save bank details.")
+        (typeof err.response?.data === "string"
+          ? err.response.data
+          : "Unable to save bank details.")
       );
     } finally {
       setBankLoading(false);
@@ -111,8 +175,8 @@ function BankDetails() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          err.message ||
-          "Unable to create mandate."
+        err.message ||
+        "Unable to create mandate."
       );
     } finally {
       setMandateLoading(false);
@@ -215,7 +279,7 @@ function BankDetails() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "OTP verification failed. Please try again."
+        "OTP verification failed. Please try again."
       );
     } finally {
       setMandateLoading(false);
@@ -518,15 +582,29 @@ function BankDetails() {
             {mandateCompleted && (
               <div className="bank-inline-success">
                 ✓ Mandate verification completed successfully.
-                <button
-                  type="button"
-                  className="bank-primary-button"
-                  onClick={() =>
-                    navigate(`/fo/applications/${applicationId}/documents`)
-                  }
-                >
-                  Continue to KFS & Agreement →
-                </button>
+
+                {isBankCorrection ? (
+                  <button
+                    type="button"
+                    className="bank-primary-button"
+                    onClick={handleSubmitCorrection}
+                    disabled={correctionSubmitting}
+                  >
+                    {correctionSubmitting
+                      ? "Submitting..."
+                      : "Submit Correction"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="bank-primary-button"
+                    onClick={() =>
+                      navigate(`/fo/applications/${applicationId}/documents`)
+                    }
+                  >
+                    Continue to KFS & Agreement →
+                  </button>
+                )}
               </div>
             )}
           </div>

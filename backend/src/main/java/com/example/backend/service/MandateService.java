@@ -7,20 +7,23 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.backend.dto.response.CreateMandateResponse;
 import com.example.backend.dto.response.MandateStatusResponse;
+import com.example.backend.entity.AppUser;
 import com.example.backend.entity.BankDetails;
 import com.example.backend.entity.LoanApplication;
 import com.example.backend.entity.Mandate;
 import com.example.backend.enums.ApplicationStage;
 import com.example.backend.enums.MandateStatus;
+import com.example.backend.repository.AppUserRepository;
 import com.example.backend.repository.BankDetailsRepository;
 import com.example.backend.repository.LoanApplicationRepository;
 import com.example.backend.repository.MandateRepository;
@@ -29,475 +32,588 @@ import com.example.backend.repository.MandateRepository;
 @Transactional
 public class MandateService {
 
-    private final LoanApplicationRepository loanApplicationRepository;
-    private final BankDetailsRepository bankDetailsRepository;
-    private final MandateRepository mandateRepository;
+        private final LoanApplicationRepository loanApplicationRepository;
+        private final BankDetailsRepository bankDetailsRepository;
+        private final MandateRepository mandateRepository;
+        private final AppUserRepository appUserRepository;
 
-    // Generates secure random tokens and OTPs.
-    private final SecureRandom secureRandom = new SecureRandom();
+        // Generates secure random customer tokens and OTPs.
+        private final SecureRandom secureRandom = new SecureRandom();
 
-    /*
-     * Customer frontend URL.
-     * Configure it in application.properties.
-     */
-    @Value("${app.frontend-base-url:http://localhost:3000}")
-    private String frontendBaseUrl;
+        // Customer frontend URL.
+        @Value("${app.frontend-base-url:http://localhost:3000}")
+        private String frontendBaseUrl;
 
-    public MandateService(
-            LoanApplicationRepository loanApplicationRepository,
-            BankDetailsRepository bankDetailsRepository,
-            MandateRepository mandateRepository) {
+        // Demo OTP is returned only when explicitly enabled.
+        @Value("${app.mandate.expose-demo-otp:false}")
+        private boolean exposeDemoOtp;
 
-        this.loanApplicationRepository = loanApplicationRepository;
-        this.bankDetailsRepository = bankDetailsRepository;
-        this.mandateRepository = mandateRepository;
-    }
+        // Mandate customer link validity: 5 minutes by default.
+        @Value("${app.mandate.link-validity-minutes:5}")
+        private long mandateLinkValidityMinutes;
 
-    // =========================================================
-    // 1. INITIATE MANDATE
-    // =========================================================
+        // OTP validity: 2 minutes by default.
+        @Value("${app.mandate.otp-validity-minutes:2}")
+        private long otpValidityMinutes;
 
-    public CreateMandateResponse createMandate(Long applicationId) {
+        public MandateService(
+                        LoanApplicationRepository loanApplicationRepository,
+                        BankDetailsRepository bankDetailsRepository,
+                        MandateRepository mandateRepository,
+                        AppUserRepository appUserRepository) {
 
-        // Step 1: Find the loan application.
-        LoanApplication application = loanApplicationRepository
-                .findById(applicationId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Application not found: " + applicationId));
-
-        // Step 2: Mandate initiation is allowed only at this stage.
-        if (application.getCurrentStage()
-                != ApplicationStage.REVIEW_AND_CONSENT) {
-
-            throw new IllegalStateException(
-                    "Application must be at REVIEW_AND_CONSENT stage");
+                this.loanApplicationRepository = loanApplicationRepository;
+                this.bankDetailsRepository = bankDetailsRepository;
+                this.mandateRepository = mandateRepository;
+                this.appUserRepository = appUserRepository;
         }
 
-        // Step 3: Bank details must be saved first.
-        BankDetails bankDetails = bankDetailsRepository
-                .findByLoanApplication(application)
-                .orElseThrow(() ->
-                        new IllegalStateException(
-                                "Please save bank details before initiating mandate"));
+        // =========================================================
+        // COMMON: GET LOGGED-IN USER AND CHECK APPLICATION OWNERSHIP
+        // =========================================================
 
-        // The variable is used to make the prerequisite explicit.
-        // Further bank validation can be added if required.
-        if (bankDetails.getLoanApplication() == null) {
-            throw new IllegalStateException(
-                    "Valid bank details are required");
+        private AppUser getLoggedInUser() {
+
+                String loginId = SecurityContextHolder
+                                .getContext()
+                                .getAuthentication()
+                                .getName();
+
+                return appUserRepository.findByLoginId(loginId)
+                                .orElseThrow(() -> new IllegalStateException(
+                                                "Logged-in user not found"));
         }
 
-        // Step 4: Never initiate a second mandate after completion.
-        boolean completed = mandateRepository
-                .existsByLoanApplicationAndStatus(
-                        application,
-                        MandateStatus.COMPLETED);
+        // Only the FO who created the application can manage its mandate.
+        private void validateApplicationOwnership(LoanApplication application) {
 
-        if (completed) {
-            throw new IllegalStateException(
-                    "Mandate is already completed for this application");
+                AppUser loggedInUser = getLoggedInUser();
+
+                if (application.getCreatedBy() == null
+                                || !application.getCreatedBy().getUserId()
+                                                .equals(loggedInUser.getUserId())) {
+
+                        throw new AccessDeniedException(
+                                        "You are not authorized to access this application");
+                }
         }
 
-        // Step 5: Prevent duplicate active mandates.
-        boolean activeMandateExists = mandateRepository
-                .existsByLoanApplicationAndStatusIn(
-                        application,
-                        List.of(
-                                MandateStatus.INITIATED,
-                                MandateStatus.OTP_PENDING));
+        // =========================================================
+        // 1. CREATE A NEW MANDATE ATTEMPT
+        // =========================================================
 
-        if (activeMandateExists) {
-            throw new IllegalStateException(
-                    "An active mandate already exists. "
-                    + "Please use the existing customer link.");
+        public CreateMandateResponse createMandate(Long applicationId) {
+
+                LoanApplication application = loanApplicationRepository
+                                .findById(applicationId)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Application not found: " + applicationId));
+
+                // Verify that the logged-in FO owns this application.
+                validateApplicationOwnership(application);
+
+                // Mandate is allowed only at this stage.
+                if (application.getCurrentStage() != ApplicationStage.REVIEW_AND_CONSENT) {
+
+                        throw new IllegalStateException(
+                                        "Application must be at REVIEW_AND_CONSENT stage");
+                }
+
+                // Bank details must exist.
+                BankDetails bankDetails = bankDetailsRepository
+                                .findByLoanApplication(application)
+                                .orElseThrow(() -> new IllegalStateException(
+                                                "Please save bank details before initiating mandate"));
+
+                if (bankDetails.getLoanApplication() == null) {
+                        throw new IllegalStateException("Valid bank details are required");
+                }
+
+                // A fresh mandate is allowed only for a Bank Details correction
+                // sent back by OPS. Normal flow still blocks duplicate completion.
+                boolean isBankCorrection = application
+                                .getStatus() == com.example.backend.enums.ApplicationStatus.SENT_BACK
+                                && application.getReturnedStage() == ApplicationStage.REVIEW_AND_CONSENT;
+
+                boolean completed = mandateRepository
+                                .existsByLoanApplicationAndStatus(
+                                                application,
+                                                MandateStatus.COMPLETED);
+
+                if (completed && !isBankCorrection) {
+                        throw new IllegalStateException(
+                                        "Mandate is already completed for this application");
+                }
+
+                // Check the latest attempt.
+                Mandate latestMandate = mandateRepository
+                                .findTopByLoanApplicationOrderByCreatedAtDesc(application)
+                                .orElse(null);
+
+                if (latestMandate != null) {
+
+                        // Mark the latest link expired if its validity has ended.
+                        updateMandateExpiry(latestMandate);
+
+                        // An active mandate blocks another attempt.
+                        if (latestMandate.getStatus() == MandateStatus.INITIATED
+                                        || latestMandate.getStatus() == MandateStatus.OTP_PENDING) {
+
+                                throw new IllegalStateException(
+                                                "An active mandate already exists. "
+                                                                + "Please wait until its 5-minute validity expires.");
+                        }
+                }
+
+                // FAILED or EXPIRED attempts allow a fresh mandate.
+
+                // Generate a secure customer token.
+                String rawToken = generateSecureToken();
+
+                // Store only the token hash.
+                String tokenHash = hash(rawToken);
+
+                // Create a new mandate attempt.
+                Mandate mandate = new Mandate();
+
+                mandate.setLoanApplication(application);
+
+                mandate.setMandateReference(
+                                "MND-" + UUID.randomUUID()
+                                                .toString()
+                                                .replace("-", "")
+                                                .substring(0, 12)
+                                                .toUpperCase());
+
+                mandate.setCustomerTokenHash(tokenHash);
+                mandate.setStatus(MandateStatus.INITIATED);
+                mandate.setFailedAttempts(0);
+
+                LocalDateTime now = LocalDateTime.now();
+
+                // Customer link expires after configured validity.
+                mandate.setMandateExpiresAt(
+                                now.plusMinutes(mandateLinkValidityMinutes));
+
+                mandate.setCreatedAt(now);
+                mandate.setUpdatedAt(now);
+
+                // Save the mandate and force Hibernate to execute INSERT immediately.
+                Mandate savedMandate = mandateRepository.saveAndFlush(mandate);
+
+                // Check whether expiry value is available in Java after saving.
+                System.out.println("========== MANDATE DEBUG ==========");
+                System.out.println("Mandate ID: " + savedMandate.getMandateId());
+                System.out.println("Mandate Reference: " + savedMandate.getMandateReference());
+                System.out.println("Mandate Status: " + savedMandate.getStatus());
+                System.out.println("Mandate Expiry: " + savedMandate.getMandateExpiresAt());
+                System.out.println("====================================");
+
+                // Build customer action link.
+                String baseUrl = frontendBaseUrl.replaceAll("/+$", "");
+
+                String customerActionLink = baseUrl + "/mandate/" + rawToken;
+
+                return new CreateMandateResponse(
+                                mandate.getMandateId(),
+                                applicationId,
+                                mandate.getMandateReference(),
+                                mandate.getStatus(),
+                                customerActionLink,
+                                "Mandate initiated successfully. Link valid for "
+                                                + mandateLinkValidityMinutes + " minutes.");
         }
 
-        /*
-         * If previous attempts are FAILED or EXPIRED,
-         * neither check above blocks initiation.
-         * Therefore, a fresh mandate record can be created.
-         */
+        // =========================================================
+        // 2. SEND / RESEND OTP
+        // =========================================================
 
-        // Step 6: Generate a unique customer token.
-        String rawToken = generateSecureToken();
+        public MandateStatusResponse sendOtp(String rawToken) {
 
-        // Store only the hash, never the raw token.
-        String tokenHash = hash(rawToken);
+                Mandate mandate = findMandateByToken(rawToken);
 
-        // Step 7: Create a new mandate attempt.
-        Mandate mandate = new Mandate();
+                // Check customer link expiry before sending OTP.
+                updateMandateExpiry(mandate);
 
-        mandate.setLoanApplication(application);
+                if (mandate.getStatus() == MandateStatus.EXPIRED) {
+                        return toStatusResponse(
+                                        mandate,
+                                        "Mandate link expired. Please create a fresh mandate.");
+                }
 
-        mandate.setMandateReference(
-                "MND-" + UUID.randomUUID()
-                        .toString()
-                        .replace("-", "")
-                        .substring(0, 12)
-                        .toUpperCase());
+                if (mandate.getStatus() == MandateStatus.COMPLETED) {
+                        throw new IllegalStateException("Mandate is already completed");
+                }
 
-        mandate.setCustomerTokenHash(tokenHash);
-        mandate.setStatus(MandateStatus.INITIATED);
-        mandate.setFailedAttempts(0);
+                if (mandate.getStatus() == MandateStatus.FAILED) {
+                        throw new IllegalStateException(
+                                        "Mandate failed. Please create a new mandate.");
+                }
 
-        LocalDateTime now = LocalDateTime.now();
+                // Maximum three incorrect OTP attempts.
+                if (mandate.getFailedAttempts() >= 3) {
 
-        mandate.setCreatedAt(now);
-        mandate.setUpdatedAt(now);
+                        failMandate(mandate);
 
-        // Save the new attempt; older attempts remain in the database.
-        mandateRepository.save(mandate);
+                        return toStatusResponse(
+                                        mandate,
+                                        "Maximum OTP attempts reached. Please create a new mandate.");
+                }
 
-        // Remove a trailing slash to avoid a double slash in the URL.
-        String baseUrl = frontendBaseUrl.replaceAll("/+$", "");
+                // OTP expiry does not expire the mandate link.
+                // Customer can request another OTP while the link is valid.
+                if (mandate.getOtpExpiresAt() != null
+                                && !mandate.getOtpExpiresAt().isAfter(LocalDateTime.now())) {
 
-        // This is the link the customer will open.
-        String customerActionLink =
-                baseUrl + "/mandate/" + rawToken;
+                        mandate.setOtpHash(null);
+                        mandate.setOtpExpiresAt(null);
+                        mandate.setStatus(MandateStatus.INITIATED);
+                }
 
-        return new CreateMandateResponse(
-                mandate.getMandateId(),
-                applicationId,
-                mandate.getMandateReference(),
-                mandate.getStatus(),
-                customerActionLink,
-                "Mandate initiated successfully");
-    }
+                // Generate a six-digit OTP.
+                String otp = String.format(
+                                "%06d",
+                                secureRandom.nextInt(1_000_000));
 
-    // =========================================================
-    // 2. SEND / RESEND OTP
-    // =========================================================
+                // Store only OTP hash.
+                mandate.setOtpHash(hash(otp));
 
-    public MandateStatusResponse sendOtp(String rawToken) {
+                // OTP is valid for configured 2 minutes.
+                mandate.setOtpExpiresAt(
+                                LocalDateTime.now().plusMinutes(otpValidityMinutes));
 
-        // Find the mandate using the hash of the supplied token.
-        Mandate mandate = findMandateByToken(rawToken);
+                mandate.setStatus(MandateStatus.OTP_PENDING);
+                mandate.setUpdatedAt(LocalDateTime.now());
 
-        // A completed mandate cannot request another OTP.
-        if (mandate.getStatus() == MandateStatus.COMPLETED) {
-            throw new IllegalStateException(
-                    "Mandate is already completed");
-        }
+                // Do not reset failed attempts on resend.
+                mandateRepository.save(mandate);
 
-        // A failed or expired attempt needs a new mandate initiation.
-        if (mandate.getStatus() == MandateStatus.FAILED
-                || mandate.getStatus() == MandateStatus.EXPIRED) {
+                if (exposeDemoOtp) {
+                        System.out.println(
+                                        "[DEMO ONLY] OTP for mandate "
+                                                        + mandate.getMandateReference()
+                                                        + " = " + otp);
+                }
 
-            throw new IllegalStateException(
-                    "This mandate attempt is no longer active. "
-                    + "Please initiate a new mandate from the LOS.");
-        }
-
-        /*
-         * If an existing OTP has expired, mark this attempt EXPIRED.
-         *
-         * Important: return a response instead of throwing a runtime
-         * exception after saving. Otherwise, @Transactional could
-         * roll back the EXPIRED status.
-         */
-        if (mandate.getStatus() == MandateStatus.OTP_PENDING
-                && mandate.getOtpExpiresAt() != null
-                && !mandate.getOtpExpiresAt().isAfter(
-                        LocalDateTime.now())) {
-
-            expireMandate(mandate);
-
-            return toStatusResponse(
-                    mandate,
-                    "OTP has expired. Please initiate a new mandate.");
-        }
-
-        // Generate a six-digit OTP, including leading-zero-safe handling.
-        String otp = String.format(
-                "%06d",
-                secureRandom.nextInt(1_000_000));
-
-        // Save only the hash of the OTP.
-        mandate.setOtpHash(hash(otp));
-
-        // OTP is valid for five minutes.
-        mandate.setOtpExpiresAt(
-                LocalDateTime.now().plusMinutes(5));
-
-        mandate.setStatus(MandateStatus.OTP_PENDING);
-        mandate.setUpdatedAt(LocalDateTime.now());
-
-        /*
-         * Do not reset failedAttempts on every resend.
-         * This prevents unlimited retries by repeatedly requesting OTPs.
-         */
-        mandateRepository.save(mandate);
-
-        /*
-         * DEMO ONLY:
-         * Print OTP in the console because real SMS is not integrated yet.
-         * Never log OTPs in production.
-         */
-        System.out.println(
-                "[DEMO ONLY] OTP for mandate "
-                + mandate.getMandateReference()
-                + " = " + otp);
-
-        return toStatusResponse(
-                mandate,
-                "OTP generated successfully. Check the demo console.");
-    }
-
-    // =========================================================
-    // 3. VERIFY CUSTOMER OTP
-    // =========================================================
-
-    public MandateStatusResponse verifyOtp(
-            String rawToken,
-            String submittedOtp) {
-
-        Mandate mandate = findMandateByToken(rawToken);
-
-        // Reject attempts that are no longer active.
-        if (mandate.getStatus() == MandateStatus.COMPLETED) {
-            throw new IllegalStateException(
-                    "Mandate is already completed");
-        }
-
-        if (mandate.getStatus() == MandateStatus.FAILED
-                || mandate.getStatus() == MandateStatus.EXPIRED) {
-
-            throw new IllegalStateException(
-                    "Mandate is no longer active. "
-                    + "Please initiate a new mandate.");
-        }
-
-        if (mandate.getStatus() != MandateStatus.OTP_PENDING
-                || mandate.getOtpHash() == null
-                || mandate.getOtpExpiresAt() == null) {
-
-            throw new IllegalStateException(
-                    "Please request an OTP before verification");
-        }
-
-        // Check expiry before comparing the OTP.
-        if (!mandate.getOtpExpiresAt().isAfter(
-                LocalDateTime.now())) {
-
-            expireMandate(mandate);
-
-            return toStatusResponse(
-                    mandate,
-                    "OTP expired. Please initiate a new mandate.");
-        }
-
-        // Check the maximum number of incorrect OTP submissions.
-        if (mandate.getFailedAttempts() >= 3) {
-
-            failMandate(mandate);
-
-            return toStatusResponse(
-                    mandate,
-                    "Maximum OTP attempts reached. "
-                    + "Please initiate a new mandate.");
-        }
-
-        // Compare hashes rather than storing or comparing plain OTPs.
-        String submittedOtpHash = hash(submittedOtp);
-
-        boolean otpMatches = MessageDigest.isEqual(
-                mandate.getOtpHash().getBytes(StandardCharsets.UTF_8),
-                submittedOtpHash.getBytes(StandardCharsets.UTF_8));
-
-        if (!otpMatches) {
-
-            // Record the incorrect attempt.
-            mandate.setFailedAttempts(
-                    mandate.getFailedAttempts() + 1);
-
-            mandate.setUpdatedAt(LocalDateTime.now());
-
-            // Third incorrect attempt permanently fails this attempt.
-            if (mandate.getFailedAttempts() >= 3) {
-
-                failMandate(mandate);
+                String responseOtp = exposeDemoOtp ? otp : null;
 
                 return toStatusResponse(
-                        mandate,
-                        "Incorrect OTP. Maximum attempts reached. "
-                        + "Please initiate a new mandate.");
-            }
-
-            // Save and return normally so the attempt count commits.
-            mandateRepository.save(mandate);
-
-            return toStatusResponse(
-                    mandate,
-                    "Incorrect OTP. Attempts remaining: "
-                    + (3 - mandate.getFailedAttempts()));
+                                mandate,
+                                "OTP generated successfully. Valid for "
+                                                + otpValidityMinutes + " minutes.",
+                                responseOtp);
         }
 
-        // =====================================================
-        // OTP CORRECT: COMPLETE MANDATE
-        // =====================================================
+        // =========================================================
+        // 3. VERIFY CUSTOMER OTP
+        // =========================================================
 
-        mandate.setStatus(MandateStatus.COMPLETED);
-        mandate.setOtpVerifiedAt(LocalDateTime.now());
+        public MandateStatusResponse verifyOtp(
+                        String rawToken,
+                        String submittedOtp) {
 
-        // Clear OTP secrets after successful verification.
-        mandate.setOtpHash(null);
-        mandate.setOtpExpiresAt(null);
+                Mandate mandate = findMandateByToken(rawToken);
 
-        mandate.setUpdatedAt(LocalDateTime.now());
+                // Link expiry takes priority over OTP verification.
+                updateMandateExpiry(mandate);
 
-        mandateRepository.save(mandate);
+                if (mandate.getStatus() == MandateStatus.EXPIRED) {
+                        return toStatusResponse(
+                                        mandate,
+                                        "Mandate link expired. Please create a fresh mandate.");
+                }
 
-        // Move the application to the next agreed business stage.
-        LoanApplication application = mandate.getLoanApplication();
+                if (mandate.getStatus() == MandateStatus.COMPLETED) {
+                        throw new IllegalStateException("Mandate is already completed");
+                }
 
-        application.setCurrentStage(
-                ApplicationStage.KFS_AND_AGREEMENT);
+                if (mandate.getStatus() == MandateStatus.FAILED) {
+                        throw new IllegalStateException(
+                                        "Mandate is no longer active. Please create a new mandate.");
+                }
 
-        loanApplicationRepository.save(application);
+                if (mandate.getStatus() != MandateStatus.OTP_PENDING
+                                || mandate.getOtpHash() == null
+                                || mandate.getOtpExpiresAt() == null) {
 
-        return toStatusResponse(
-                mandate,
-                "Mandate completed successfully. "
-                + "Application moved to KFS_AND_AGREEMENT.");
-    }
+                        throw new IllegalStateException(
+                                        "Please request an OTP before verification");
+                }
 
-    // =========================================================
-    // 4. MARK A MANDATE EXPIRED
-    // =========================================================
+                // Check the independent 2-minute OTP validity.
+                if (!mandate.getOtpExpiresAt().isAfter(LocalDateTime.now())) {
 
-    private void expireMandate(Mandate mandate) {
+                        mandate.setOtpHash(null);
+                        mandate.setOtpExpiresAt(null);
+                        mandate.setStatus(MandateStatus.INITIATED);
+                        mandate.setUpdatedAt(LocalDateTime.now());
 
-        mandate.setStatus(MandateStatus.EXPIRED);
+                        mandateRepository.save(mandate);
 
-        // Remove the unusable OTP.
-        mandate.setOtpHash(null);
-        mandate.setOtpExpiresAt(null);
+                        return toStatusResponse(
+                                        mandate,
+                                        "OTP expired. Please request a new OTP.");
+                }
 
-        mandate.setUpdatedAt(LocalDateTime.now());
+                if (mandate.getFailedAttempts() >= 3) {
 
-        mandateRepository.save(mandate);
-    }
+                        failMandate(mandate);
 
-    // =========================================================
-    // 5. MARK A MANDATE FAILED
-    // =========================================================
+                        return toStatusResponse(
+                                        mandate,
+                                        "Maximum OTP attempts reached. Please create a new mandate.");
+                }
 
-    private void failMandate(Mandate mandate) {
+                // Compare submitted OTP hash with stored OTP hash.
+                String submittedOtpHash = hash(submittedOtp);
 
-        mandate.setStatus(MandateStatus.FAILED);
+                boolean otpMatches = MessageDigest.isEqual(
+                                mandate.getOtpHash().getBytes(StandardCharsets.UTF_8),
+                                submittedOtpHash.getBytes(StandardCharsets.UTF_8));
 
-        // Remove the unusable OTP.
-        mandate.setOtpHash(null);
-        mandate.setOtpExpiresAt(null);
+                if (!otpMatches) {
 
-        mandate.setUpdatedAt(LocalDateTime.now());
+                        // Count incorrect OTP attempts.
+                        mandate.setFailedAttempts(
+                                        mandate.getFailedAttempts() + 1);
 
-        mandateRepository.save(mandate);
-    }
+                        mandate.setUpdatedAt(LocalDateTime.now());
 
-    // =========================================================
-    // 6. FIND MANDATE USING CUSTOMER TOKEN
-    // =========================================================
+                        // Third incorrect attempt marks mandate FAILED.
+                        if (mandate.getFailedAttempts() >= 3) {
 
-    private Mandate findMandateByToken(String rawToken) {
+                                failMandate(mandate);
 
-        if (rawToken == null || rawToken.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Customer action token is required");
+                                return toStatusResponse(
+                                                mandate,
+                                                "Incorrect OTP. Maximum attempts reached. "
+                                                                + "Please create a new mandate.");
+                        }
+
+                        mandateRepository.save(mandate);
+
+                        return toStatusResponse(
+                                        mandate,
+                                        "Incorrect OTP. Attempts remaining: "
+                                                        + (3 - mandate.getFailedAttempts()));
+                }
+
+                // Correct OTP: complete the mandate.
+                mandate.setStatus(MandateStatus.COMPLETED);
+                mandate.setOtpVerifiedAt(LocalDateTime.now());
+
+                // Clear OTP secrets after successful verification.
+                mandate.setOtpHash(null);
+                mandate.setOtpExpiresAt(null);
+
+                mandate.setUpdatedAt(LocalDateTime.now());
+
+                mandateRepository.save(mandate);
+
+                // Move application to KFS and Agreement.
+                // Move application to KFS and Agreement.
+                LoanApplication application = mandate.getLoanApplication();
+
+                application.setCurrentStage(
+                                ApplicationStage.KFS_AND_AGREEMENT);
+
+                // Mark Bank & Mandate correction complete only after
+                // successful mandate verification.
+                if (application.getStatus() == com.example.backend.enums.ApplicationStatus.SENT_BACK
+                                && application.getReturnedStage() == ApplicationStage.REVIEW_AND_CONSENT) {
+
+                        application.setCorrectionCompleted(true);
+                }
+
+                loanApplicationRepository.save(application);
+                return toStatusResponse(
+                                mandate,
+                                "Mandate completed successfully. "
+                                                + "Application moved to KFS_AND_AGREEMENT.");
         }
 
-        String tokenHash = hash(rawToken);
+        // =========================================================
+        // 4. CHECK MANDATE LINK EXPIRY
+        // =========================================================
 
-        return mandateRepository
-                .findByCustomerTokenHash(tokenHash)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Invalid customer action link"));
-    }
+        private void updateMandateExpiry(Mandate mandate) {
 
-    // =========================================================
-    // 7. GENERATE A SECURE CUSTOMER TOKEN
-    // =========================================================
+                // Completed, failed and already expired mandates
+                // should not be modified.
+                if (mandate.getStatus() == MandateStatus.COMPLETED
+                                || mandate.getStatus() == MandateStatus.FAILED
+                                || mandate.getStatus() == MandateStatus.EXPIRED) {
+                        return;
+                }
 
-    private String generateSecureToken() {
+                LocalDateTime expiryTime = mandate.getMandateExpiresAt();
 
-        // Generate 32 random bytes for a high-entropy token.
-        byte[] tokenBytes = new byte[32];
-        secureRandom.nextBytes(tokenBytes);
+                // FIX: Handle old mandate records where expiry is NULL.
+                // Calculate expiry using createdAt + configured validity.
+                if (expiryTime == null) {
 
-        // URL-safe representation without padding.
-        return Base64.getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(tokenBytes);
-    }
+                        expiryTime = mandate.getCreatedAt()
+                                        .plusMinutes(mandateLinkValidityMinutes);
 
-    // =========================================================
-    // 8. HASH TOKEN / OTP USING SHA-256
-    // =========================================================
+                        mandate.setMandateExpiresAt(expiryTime);
+                }
 
-    private String hash(String value) {
+                // If validity has ended, expire the mandate.
+                if (!expiryTime.isAfter(LocalDateTime.now())) {
 
-        try {
-            MessageDigest digest =
-                    MessageDigest.getInstance("SHA-256");
-
-            byte[] hashBytes = digest.digest(
-                    value.getBytes(StandardCharsets.UTF_8));
-
-            // Convert bytes to a hexadecimal string.
-            StringBuilder hex = new StringBuilder();
-
-            for (byte b : hashBytes) {
-                hex.append(String.format("%02x", b));
-            }
-
-            return hex.toString();
-
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(
-                    "SHA-256 algorithm is unavailable",
-                    exception);
+                        expireMandate(mandate);
+                }
         }
-    }
 
-    // =========================================================
-    // 9. BUILD A CONSISTENT STATUS RESPONSE
-    // =========================================================
+        // =========================================================
+        // 5. MARK MANDATE EXPIRED
+        // =========================================================
 
-    private MandateStatusResponse toStatusResponse(
-            Mandate mandate,
-            String message) {
+        private void expireMandate(Mandate mandate) {
 
-        return new MandateStatusResponse(
-                mandate.getLoanApplication().getApplicationId(),
-                mandate.getMandateReference(),
-                mandate.getStatus(),
-                message);
-    }
+                mandate.setStatus(MandateStatus.EXPIRED);
 
+                // Clear any OTP associated with this expired link.
+                mandate.setOtpHash(null);
+                mandate.setOtpExpiresAt(null);
 
-/*
- * Get the latest mandate status for the LOS screen.
- * Older failed or expired attempts remain stored in the database.
- */
-public MandateStatusResponse getLatestMandateStatus(Long applicationId) {
+                mandate.setUpdatedAt(LocalDateTime.now());
 
-    LoanApplication application = loanApplicationRepository
-            .findById(applicationId)
-            .orElseThrow(() ->
-                    new IllegalArgumentException(
-                            "Application not found: " + applicationId));
+                mandateRepository.save(mandate);
+        }
 
-    Mandate mandate = mandateRepository
-            .findTopByLoanApplicationOrderByCreatedAtDesc(application)
-            .orElseThrow(() ->
-                    new IllegalArgumentException(
-                            "No mandate has been initiated for this application"));
+        // =========================================================
+        // 6. MARK MANDATE FAILED
+        // =========================================================
 
-    return toStatusResponse(
-            mandate,
-            "Latest mandate status retrieved successfully");
-}
+        private void failMandate(Mandate mandate) {
 
+                mandate.setStatus(MandateStatus.FAILED);
+
+                mandate.setOtpHash(null);
+                mandate.setOtpExpiresAt(null);
+
+                mandate.setUpdatedAt(LocalDateTime.now());
+
+                mandateRepository.save(mandate);
+        }
+
+        // =========================================================
+        // 7. FIND MANDATE USING CUSTOMER TOKEN
+        // =========================================================
+
+        private Mandate findMandateByToken(String rawToken) {
+
+                if (rawToken == null || rawToken.isBlank()) {
+                        throw new IllegalArgumentException(
+                                        "Customer action token is required");
+                }
+
+                String tokenHash = hash(rawToken);
+
+                return mandateRepository
+                                .findByCustomerTokenHash(tokenHash)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Invalid customer action link"));
+        }
+
+        // =========================================================
+        // 8. GENERATE SECURE CUSTOMER TOKEN
+        // =========================================================
+
+        private String generateSecureToken() {
+
+                byte[] tokenBytes = new byte[32];
+                secureRandom.nextBytes(tokenBytes);
+
+                return Base64.getUrlEncoder()
+                                .withoutPadding()
+                                .encodeToString(tokenBytes);
+        }
+
+        // =========================================================
+        // 9. HASH TOKEN / OTP USING SHA-256
+        // =========================================================
+
+        private String hash(String value) {
+
+                try {
+                        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+                        byte[] hashBytes = digest.digest(
+                                        value.getBytes(StandardCharsets.UTF_8));
+
+                        StringBuilder hex = new StringBuilder();
+
+                        for (byte b : hashBytes) {
+                                hex.append(String.format("%02x", b));
+                        }
+
+                        return hex.toString();
+
+                } catch (NoSuchAlgorithmException exception) {
+                        throw new IllegalStateException(
+                                        "SHA-256 algorithm is unavailable",
+                                        exception);
+                }
+        }
+
+        // =========================================================
+        // 10. BUILD A CONSISTENT STATUS RESPONSE
+        // =========================================================
+
+        private MandateStatusResponse toStatusResponse(
+                        Mandate mandate,
+                        String message) {
+
+                return toStatusResponse(mandate, message, null);
+        }
+
+        private MandateStatusResponse toStatusResponse(
+                        Mandate mandate,
+                        String message,
+                        String demoOtp) {
+
+                MandateStatusResponse response = new MandateStatusResponse(
+                                mandate.getLoanApplication().getApplicationId(),
+                                mandate.getMandateReference(),
+                                mandate.getStatus(),
+                                message,
+                                demoOtp,
+                                mandate.getFailedAttempts());
+
+                // NEW: Send mandate link expiry to the frontend.
+                // This is separate from OTP expiry.
+                response.setMandateExpiresAt(
+                                mandate.getMandateExpiresAt());
+
+                return response;
+        }
+
+        // =========================================================
+        // 11. GET LATEST MANDATE STATUS
+        // =========================================================
+
+        public MandateStatusResponse getLatestMandateStatus(Long applicationId) {
+
+                LoanApplication application = loanApplicationRepository
+                                .findById(applicationId)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Application not found: " + applicationId));
+
+                // FO can only view mandate status for their own application.
+                validateApplicationOwnership(application);
+
+                Mandate mandate = mandateRepository
+                                .findTopByLoanApplicationOrderByCreatedAtDesc(application)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "No mandate has been initiated for this application"));
+
+                // Status request itself checks whether the link has expired.
+                updateMandateExpiry(mandate);
+
+                return toStatusResponse(
+                                mandate,
+                                "Latest mandate status retrieved successfully");
+        }
 }

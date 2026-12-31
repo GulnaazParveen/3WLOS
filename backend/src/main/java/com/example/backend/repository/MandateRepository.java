@@ -72,4 +72,8 @@ public interface MandateRepository extends JpaRepository<Mandate, Long> {
     Optional<Mandate> findByCustomerTokenHash(
         String customerTokenHash
     );
+
+    Optional<Mandate> findTopByLoanApplicationAndStatusInOrderByCreatedAtDesc(
+        LoanApplication loanApplication,
+        List<MandateStatus> statuses);
 }

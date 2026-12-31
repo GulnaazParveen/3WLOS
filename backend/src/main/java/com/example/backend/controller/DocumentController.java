@@ -1,6 +1,7 @@
 
 package com.example.backend.controller;
 
+import com.example.backend.dto.response.DocumentResponse;
 import com.example.backend.entity.Document;
 import com.example.backend.service.DocumentService;
 
@@ -20,86 +21,89 @@ import java.io.File;
 @RequestMapping("/api/v1/applications/{applicationId}/documents")
 public class DocumentController {
 
-    private final DocumentService documentService;
+        private final DocumentService documentService;
 
-    // Constructor injection: Spring Boot provides DocumentService.
-    public DocumentController(DocumentService documentService) {
-        this.documentService = documentService;
-    }
+        // Constructor injection: Spring Boot provides DocumentService.
+        public DocumentController(DocumentService documentService) {
+                this.documentService = documentService;
+        }
 
-    // MODULE 4: Generate KFS and Agreement PDFs.
-    @PostMapping("/generate")
-    public ResponseEntity<List<Document>> generateLoanDocuments(
-            @PathVariable Long applicationId) throws IOException {
+        // MODULE 4: Generate KFS and Agreement PDFs.
+        // MODULE 4: Generate KFS and Agreement PDFs.
+        @PostMapping("/generate")
+        public ResponseEntity<List<DocumentResponse>> generateLoanDocuments(
+                        @PathVariable Long applicationId) throws IOException {
 
-        // Send applicationId to the service.
-        // Service generates both PDFs and saves their records.
-        List<Document> documents = documentService.generateLoanDocuments(applicationId);
+                // 1. Generate or get existing documents.
+                List<Document> documents = documentService.generateLoanDocuments(applicationId);
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(documents);
-    }
+                // 2. Convert Document entities into DTOs.
+                List<DocumentResponse> response = documents.stream()
+                                .map(DocumentResponse::new)
+                                .toList();
 
-    // GET all documents for an application.
-    @GetMapping
-    public ResponseEntity<List<Document>> getApplicationDocuments(
-            @PathVariable Long applicationId) {
+                // 3. Return DTO response instead of Document entities.
+                return ResponseEntity
+                                .status(HttpStatus.CREATED)
+                                .body(response);
+        }
 
-        List<Document> documents = documentService.getApplicationDocuments(applicationId);
+        // GET all documents for an application.
+        @GetMapping
+        public ResponseEntity<List<DocumentResponse>> getApplicationDocuments(
+                        @PathVariable Long applicationId) {
 
-        return ResponseEntity.ok(documents);
-    }
+                List<DocumentResponse> documents = documentService.getApplicationDocuments(applicationId);
 
+                return ResponseEntity.ok(documents);
+        }
 
- // ============================================================
- // STEP 3 - VIEW PDF
- // ============================================================
+        // ============================================================
+        // STEP 3 - VIEW PDF
+        // ============================================================
 
- @GetMapping("/{documentId}/view")
- public ResponseEntity<Resource> viewDocument(
-         @PathVariable Long applicationId,
-         @PathVariable Long documentId) {
+        @GetMapping("/{documentId}/view")
+        public ResponseEntity<Resource> viewDocument(
+                        @PathVariable Long applicationId,
+                        @PathVariable Long documentId) {
 
-     // Get the PDF file from DocumentService.
-     File file = documentService.getDocumentFile(
-             applicationId, documentId);
+                // Get the PDF file from DocumentService.
+                File file = documentService.getDocumentFile(
+                                applicationId, documentId);
 
-     // Convert the file into a Resource.
-     Resource resource = new FileSystemResource(file);
+                // Convert the file into a Resource.
+                Resource resource = new FileSystemResource(file);
 
-     // Return PDF so browser can open it.
-     return ResponseEntity.ok()
-             .contentType(MediaType.APPLICATION_PDF)
-             .header(HttpHeaders.CONTENT_DISPOSITION,
-                     "inline; filename=\"" + file.getName() + "\"")
-             .body(resource);
- }
+                // Return PDF so browser can open it.
+                return ResponseEntity.ok()
+                                .contentType(MediaType.APPLICATION_PDF)
+                                .header(HttpHeaders.CONTENT_DISPOSITION,
+                                                "inline; filename=\"" + file.getName() + "\"")
+                                .body(resource);
+        }
 
+        // ============================================================
+        // STEP 3 - DOWNLOAD PDF
+        // ============================================================
 
- // ============================================================
- // STEP 3 - DOWNLOAD PDF
- // ============================================================
+        @GetMapping("/{documentId}/download")
+        public ResponseEntity<Resource> downloadDocument(
+                        @PathVariable Long applicationId,
+                        @PathVariable Long documentId) {
 
- @GetMapping("/{documentId}/download")
- public ResponseEntity<Resource> downloadDocument(
-         @PathVariable Long applicationId,
-         @PathVariable Long documentId) {
+                // Get the PDF file from DocumentService.
+                File file = documentService.getDocumentFile(
+                                applicationId, documentId);
 
-     // Get the PDF file from DocumentService.
-     File file = documentService.getDocumentFile(
-             applicationId, documentId);
+                // Convert the file into a Resource.
+                Resource resource = new FileSystemResource(file);
 
-     // Convert the file into a Resource.
-     Resource resource = new FileSystemResource(file);
-
-     // Return PDF as a downloadable attachment.
-     return ResponseEntity.ok()
-             .contentType(MediaType.APPLICATION_PDF)
-             .header(HttpHeaders.CONTENT_DISPOSITION,
-                     "attachment; filename=\"" + file.getName() + "\"")
-             .body(resource);
- }
-
+                // Return PDF as a downloadable attachment.
+                return ResponseEntity.ok()
+                                .contentType(MediaType.APPLICATION_PDF)
+                                .header(HttpHeaders.CONTENT_DISPOSITION,
+                                                "attachment; filename=\"" + file.getName() + "\"")
+                                .body(resource);
+        }
 
 }

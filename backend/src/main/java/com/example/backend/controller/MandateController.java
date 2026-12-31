@@ -26,8 +26,7 @@ public class MandateController {
     public ResponseEntity<CreateMandateResponse> createMandate(
             @PathVariable Long applicationId) {
 
-        CreateMandateResponse response =
-                mandateService.createMandate(applicationId);
+        CreateMandateResponse response = mandateService.createMandate(applicationId);
 
         return ResponseEntity.ok(response);
     }
@@ -37,8 +36,7 @@ public class MandateController {
     public ResponseEntity<MandateStatusResponse> sendOtp(
             @PathVariable String token) {
 
-        MandateStatusResponse response =
-                mandateService.sendOtp(token);
+        MandateStatusResponse response = mandateService.sendOtp(token);
 
         return ResponseEntity.ok(response);
     }
@@ -49,8 +47,7 @@ public class MandateController {
             @PathVariable String token,
             @Valid @RequestBody VerifyMandateOtpRequest request) {
 
-        MandateStatusResponse response =
-                mandateService.verifyOtp(token, request.getOtp());
+        MandateStatusResponse response = mandateService.verifyOtp(token, request.getOtp());
 
         return ResponseEntity.ok(response);
     }
@@ -60,9 +57,9 @@ public class MandateController {
     public ResponseEntity<MandateStatusResponse> getMandateStatus(
             @PathVariable Long applicationId) {
 
-        MandateStatusResponse response =
-                mandateService.getLatestMandateStatus(applicationId);
+        MandateStatusResponse response = mandateService.getLatestMandateStatus(applicationId);
 
         return ResponseEntity.ok(response);
     }
+
 }

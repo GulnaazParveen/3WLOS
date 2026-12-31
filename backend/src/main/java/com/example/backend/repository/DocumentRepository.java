@@ -11,8 +11,14 @@ import java.util.Optional;
 public interface DocumentRepository extends JpaRepository<Document, Long> {
     List<Document> findByLoanApplication_ApplicationId(Long applicationId);
 
-    // Find a specific document type for a particular application
+    // Find an existing document of a specific type for an application
     Optional<Document> findByLoanApplicationAndDocumentType(
+            LoanApplication loanApplication,
+            DocumentType documentType
+    );
+
+    // Find the latest uploaded document of a specific type
+    Optional<Document> findFirstByLoanApplicationAndDocumentTypeOrderByUploadedAtDesc(
             LoanApplication loanApplication,
             DocumentType documentType
     );

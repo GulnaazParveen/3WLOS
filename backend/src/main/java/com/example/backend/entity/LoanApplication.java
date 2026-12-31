@@ -15,6 +15,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Column;
 
 @Entity
 @Table(name = "loan_application")
@@ -45,7 +48,24 @@ public class LoanApplication {
     @JoinColumn(name = "loan_id")
     private Loan loan;
 
-    // Getters and Setters
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "CREATED_BY", referencedColumnName = "USER_ID")
+    private AppUser createdBy;
+
+    // OPS review information
+    @Enumerated(EnumType.STRING)
+    private ApplicationStage returnedStage;
+
+    private String opsRemarks;
+
+    @Column(nullable = false)
+    private Boolean correctionCompleted = false;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "REVIEWED_BY", referencedColumnName = "USER_ID")
+    private AppUser reviewedBy;
+
+    private LocalDateTime reviewedAt;
 
     public Long getApplicationId() {
         return applicationId;
@@ -109,5 +129,53 @@ public class LoanApplication {
 
     public void setLoan(Loan loan) {
         this.loan = loan;
+    }
+
+    public AppUser getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(AppUser createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public ApplicationStage getReturnedStage() {
+        return returnedStage;
+    }
+
+    public void setReturnedStage(ApplicationStage returnedStage) {
+        this.returnedStage = returnedStage;
+    }
+
+    public String getOpsRemarks() {
+        return opsRemarks;
+    }
+
+    public void setOpsRemarks(String opsRemarks) {
+        this.opsRemarks = opsRemarks;
+    }
+
+    public AppUser getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public void setReviewedBy(AppUser reviewedBy) {
+        this.reviewedBy = reviewedBy;
+    }
+
+    public LocalDateTime getReviewedAt() {
+        return reviewedAt;
+    }
+
+    public void setReviewedAt(LocalDateTime reviewedAt) {
+        this.reviewedAt = reviewedAt;
+    }
+
+    public Boolean getCorrectionCompleted() {
+        return correctionCompleted;
+    }
+
+    public void setCorrectionCompleted(Boolean correctionCompleted) {
+        this.correctionCompleted = correctionCompleted;
     }
 }

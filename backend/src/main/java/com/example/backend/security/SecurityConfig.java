@@ -87,6 +87,8 @@ public class SecurityConfig {
 
                     .requestMatchers("/api/test/ops/**").hasRole("OPS")
 
+                    .requestMatchers("/api/test/ops/**").hasRole("OPS")
+
                     .anyRequest().authenticated()
             )
 
@@ -123,32 +125,39 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origin: http://localhost:5173}")
-            String allowedOrigin) {
+public CorsConfigurationSource corsConfigurationSource(
+        // FIX: ":" ke baad space hata diya. Pehle ": http://..." tha,
+        // jisse origin ke aage space aa raha tha aur match fail ho raha tha.
+        @Value("${app.cors.allowed-origin:http://localhost:5173}")
+        String allowedOrigin) {
 
-        CorsConfiguration configuration = new CorsConfiguration();
+    CorsConfiguration configuration = new CorsConfiguration();
 
-        // Never use "*" when allowCredentials is true.
-        configuration.setAllowedOrigins(List.of(allowedOrigin));
+    // .trim() extra safety: agar application.properties mein bhi
+    // galti se space reh jaye to hat jaye.
+    // "*" use nahi kar sakte kyunki allowCredentials(true) hai.
+    configuration.setAllowedOrigins(List.of(allowedOrigin.trim()));
 
-        configuration.setAllowedMethods(
-                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-        );
+    configuration.setAllowedMethods(
+            List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+    );
 
-        configuration.setAllowedHeaders(
-                List.of("Authorization", "Content-Type", "X-XSRF-TOKEN")
-        );
+    // Frontend jo headers bhejega, wahi allow karne hain.
+    configuration.setAllowedHeaders(
+            List.of("Authorization", "Content-Type", "X-XSRF-TOKEN")
+    );
 
-        configuration.setAllowCredentials(true);
+    // Cookies (refresh token + XSRF-TOKEN) bhejne ke liye zaroori.
+    configuration.setAllowCredentials(true);
 
-        UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
+    UrlBasedCorsConfigurationSource source =
+            new UrlBasedCorsConfigurationSource();
 
-        source.registerCorsConfiguration("/**", configuration);
+    // Sabhi URLs par yeh CORS rules lagao.
+    source.registerCorsConfiguration("/**", configuration);
 
-        return source;
-    }
+    return source;
+}
 
     @Bean
     public PasswordEncoder passwordEncoder() {

@@ -7,15 +7,12 @@ import jakarta.persistence.*;
 import com.example.backend.enums.MandateStatus;
 
 @Entity
-@Table(
-    name = "mandate",
-    uniqueConstraints = {
+@Table(name = "mandate", uniqueConstraints = {
         // Every mandate attempt must have a unique reference number.
         // application_id is intentionally NOT unique because an application
         // can have multiple mandate attempts over time.
         @UniqueConstraint(columnNames = "mandate_reference")
-    }
-)
+})
 public class Mandate {
 
     @Id
@@ -35,18 +32,11 @@ public class Mandate {
      * Do not set unique = true on application_id.
      */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(
-        name = "application_id",
-        nullable = false
-    )
+    @JoinColumn(name = "application_id", nullable = false)
     private LoanApplication loanApplication;
 
     // Unique reference generated for each mandate attempt.
-    @Column(
-        name = "mandate_reference",
-        nullable = false,
-        unique = true
-    )
+    @Column(name = "mandate_reference", nullable = false, unique = true)
     private String mandateReference;
 
     /*
@@ -69,6 +59,11 @@ public class Mandate {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MandateStatus status;
+
+    // NEW: Date and time when the customer mandate link expires.
+    // Mandate link validity is configured separately from OTP validity.
+    @Column(name = "mandate_expires_at")
+    private LocalDateTime mandateExpiresAt;
 
     // Date and time when the current OTP expires.
     private LocalDateTime otpExpiresAt;
@@ -179,5 +174,15 @@ public class Mandate {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    // NEW: Returns the mandate link expiry date and time.
+    public LocalDateTime getMandateExpiresAt() {
+        return mandateExpiresAt;
+    }
+
+    // NEW: Sets the mandate link expiry date and time.
+    public void setMandateExpiresAt(LocalDateTime mandateExpiresAt) {
+        this.mandateExpiresAt = mandateExpiresAt;
     }
 }
